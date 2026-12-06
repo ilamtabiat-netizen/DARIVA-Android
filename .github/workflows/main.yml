@@ -28,28 +28,29 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Extract project archives
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Extract Android source
         run: |
-          unzip -q DARIVA-PROJECT-FOR-GITHUB.zip -d package
-          SOURCE_ZIP=$(find package -type f -name 'DARIVA-Android-User-Source.zip' -print -quit)
-          if [ -z "$SOURCE_ZIP" ]; then
-            echo "Android source ZIP not found"
+          mkdir android-source
+          unzip -q DARIVA-Android-User-Source.zip -d android-source
+
+      - name: Find Android project
+        run: |
+          PROJECT_DIR=$(find android-source -type f -name settings.gradle.kts -print -quit | xargs dirname)
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "Android project not found"
             exit 1
           fi
-          mkdir android-source
-          unzip -q "$SOURCE_ZIP" -d android-source
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Build APK
         run: |
-          GRADLEW=$(find android-source -type f -name gradlew -print -quit)
-          if [ -z "$GRADLEW" ]; then
-            echo "Gradle wrapper not found"
-            exit 1
-          fi
-          PROJECT_DIR=$(dirname "$GRADLEW")
           cd "$PROJECT_DIR"
-          chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
+          gradle --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
