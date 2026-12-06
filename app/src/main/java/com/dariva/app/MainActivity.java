@@ -12,6 +12,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 import android.graphics.Color;
 import android.view.Gravity;
 import android.view.ViewGroup;
@@ -20,9 +21,50 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
 
-    private static final String USER_PANEL_URL = "https://example.com/";
+    private static final String USER_PANEL_URL = "https://dariva.ir/";
+    private static final String MAIN_HOST = "dariva.ir";
 
     private WebView webView;
+
+    private boolean isAdminPage(Uri uri) {
+        String host = uri.getHost();
+        String path = uri.getPath();
+
+        if (host == null || path == null) {
+            return false;
+        }
+
+        return host.equalsIgnoreCase(MAIN_HOST)
+            && (path.equalsIgnoreCase("/admin")
+            || path.toLowerCase(Locale.ROOT).startsWith("/admin/"));
+    }
+
+    private boolean handleNavigation(Uri uri) {
+
+        if (isAdminPage(uri)) {
+            Toast.makeText(
+                this,
+                "پنل مدیریت در اپلیکیشن قابل دسترسی نیست.",
+                Toast.LENGTH_LONG
+            ).show();
+
+            return true;
+        }
+
+        String host = uri.getHost();
+
+        if (host != null && host.equalsIgnoreCase(MAIN_HOST)) {
+            return false;
+        }
+
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+            startActivity(intent);
+        } catch (Exception ignored) {
+        }
+
+        return true;
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -47,51 +89,41 @@ public class MainActivity extends Activity {
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.WHITE);
+
         webView.getSettings().setJavaScriptEnabled(true);
         webView.getSettings().setDomStorageEnabled(true);
 
         CookieManager.getInstance().setAcceptCookie(true);
+
         webView.setWebChromeClient(new WebChromeClient());
 
         webView.setWebViewClient(new WebViewClient() {
+
             @Override
             public boolean shouldOverrideUrlLoading(
                 WebView view,
                 WebResourceRequest request
             ) {
-                Uri uri = request.getUrl();
-                String host = uri.getHost();
-                String path = uri.getPath();
-                String mainHost = Uri.parse(USER_PANEL_URL).getHost();
+                return handleNavigation(request.getUrl());
+            }
 
-                if (host == null || mainHost == null) {
-                    return true;
-                }
-
-                boolean sameHost = host.equalsIgnoreCase(mainHost);
-                boolean isAdminPage = path != null &&
-                    path.toLowerCase(Locale.ROOT).startsWith("/admin");
-
-                if (sameHost && !isAdminPage) {
-                    return false;
-                }
-
-                if (!sameHost) {
-                    try {
-                        startActivity(new Intent(Intent.ACTION_VIEW, uri));
-                    } catch (Exception ignored) {
-                    }
-                }
-
-                return true;
+            @Override
+            public boolean shouldOverrideUrlLoading(
+                WebView view,
+                String url
+            ) {
+                return handleNavigation(Uri.parse(url));
             }
         });
 
         root.addView(webView, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            0,
+            1
         ));
 
         setContentView(root);
+
         webView.loadUrl(USER_PANEL_URL);
     }
 
@@ -110,6 +142,7 @@ public class MainActivity extends Activity {
             webView.destroy();
             webView = null;
         }
+
         super.onDestroy();
     }
 }
